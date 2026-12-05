@@ -1,0 +1,8 @@
+{
+  "name": "cables-bead-wire-lines",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Employee transport lines registration - Elsewedy Cables & BEAD WIRE",
+  "scripts": { "start": "node server.js" },
+  "dependencies": { "pg": "^8.13.0" }
+}
