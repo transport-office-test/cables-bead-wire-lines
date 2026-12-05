@@ -24,9 +24,11 @@ let pgPool = null;
 
 function uid(prefix) { return prefix + crypto.randomBytes(8).toString('hex'); }
 
-const DEFAULT_COMPANIES = ['الأسلاك', 'BEAD WIRE', 'بروفيشنال', 'البركه', 'الفا للامن', 'العربيه للامن'];
+const DEFAULT_COMPANIES = ['الأسلاك', 'BEAD WIRE', 'بروفيشنال', 'البركه', 'الفا للامن', 'العربيه للامن', 'الهندسيه', 'المعادن', 'ايجيتك', 'الصناعات', 'العربيه للكابلات', 'العالميه'];
 const CODE_COMPANIES = ['الأسلاك', 'BEAD WIRE']; // employees of these two have an employee code (required); the rest have none
-// second dropdown «جهة العمل» for riders of the four contracting companies: the Elsewedy entity they work inside (Cables / BEAD WIRE)
+// the four contracting companies: their riders pick the Elsewedy entity they work inside (جهة العمل) and have no code
+const CONTRACT_COMPANIES = ['بروفيشنال', 'البركه', 'الفا للامن', 'العربيه للامن'];
+// options of the second dropdown «جهة العمل» (the Elsewedy entities): Cables / BEAD WIRE
 const WORK_COMPANIES = () => (state.companies || []).filter(c => CODE_COMPANIES.includes(c));
 
 function seedState() {
@@ -390,7 +392,7 @@ async function handle(req, res) {
   if (p === '/api/health') return send(res, 200, { ok: true });
 
   // public: active lines + stops
-  if (p === '/api/public/lines') return send(res, 200, { lines: publicLines(), companies: state.companies, codeCompanies: CODE_COMPANIES, workCompanies: WORK_COMPANIES() });
+  if (p === '/api/public/lines') return send(res, 200, { lines: publicLines(), companies: state.companies, codeCompanies: CODE_COMPANIES, workCompanies: WORK_COMPANIES(), contractCompanies: CONTRACT_COMPANIES });
 
   // public: register
   /* ---- employee self-service: find my own registration by code + triple name ---- */
@@ -460,10 +462,11 @@ async function handle(req, res) {
     const needsCode = CODE_COMPANIES.includes(company);
     const code = needsCode ? cleanCode(b.code || '') : '';
     if (needsCode && !validCode(code)) return send(res, 400, { error: 'code' });
-    // riders of the four non-code companies also pick their employer from the second dropdown;
-    // Cables / BEAD WIRE riders have the code field instead and no second dropdown
-    const workCompany = needsCode ? '' : cleanName(b.workCompany);
-    if (!needsCode && !WORK_COMPANIES().includes(workCompany)) return send(res, 400, { error: 'workCompany' });
+    // riders of the four contracting companies pick their employer from the second dropdown;
+    // Cables / BEAD WIRE riders have the code field instead, and the rest have neither
+    const needsWork = CONTRACT_COMPANIES.includes(company);
+    const workCompany = needsWork ? cleanName(b.workCompany) : '';
+    if (needsWork && !WORK_COMPANIES().includes(workCompany)) return send(res, 400, { error: 'workCompany' });
     const department = cleanName(b.department);
     if (department.length < 2) return send(res, 400, { error: 'department' });
     const kind = b.kind === 'flex' ? 'flex' : 'fixed';
@@ -535,7 +538,7 @@ async function handle(req, res) {
         return { id: r.id, lineId: l.id, name: r.name, code: r.code, company: r.company || '', workCompany: r.workCompany || '', department: r.department || '', stop: r.stopName || (st ? st.name : ''), stopPos: st ? st.position : 999, kind: r.kind, rtype: r.rtype || 'employee', selfLocked: !!r.selfLocked, selfEditedAt: r.selfEditedAt || '', time: r.time || '', line2: l2n, stop2: r.stop2 || '', time2: r.time2 || '', line3: l3n, stop3: r.stop3 || '', time3: r.time3 || '', createdAt: r.createdAt };
       }).sort((a, b) => a.stopPos - b.stopPos || a.createdAt.localeCompare(b.createdAt))
     }));
-    return send(res, 200, { lines: out, companies: state.companies, workCompanies: WORK_COMPANIES() });
+    return send(res, 200, { lines: out, companies: state.companies, workCompanies: WORK_COMPANIES(), contractCompanies: CONTRACT_COMPANIES });
   }
 
   // ---- stop map: cached place lookup (OpenStreetMap Nominatim, free) + admin pin corrections.
@@ -937,6 +940,11 @@ async function handle(req, res) {
   if (!state.companiesV3) {
     CODE_COMPANIES.slice().reverse().forEach(c => { if (!state.companies.includes(c)) state.companies.unshift(c); });
     state.companiesV3 = true; saveSoon();
+  }
+  // one-time: add the six other Elsewedy companies (no code, no جهة العمل)
+  if (!state.companiesV4) {
+    ['الهندسيه', 'المعادن', 'ايجيتك', 'الصناعات', 'العربيه للكابلات', 'العالميه'].forEach(c => { if (!state.companies.includes(c)) state.companies.push(c); });
+    state.companiesV4 = true; saveSoon();
   }
   // one-time seed of each line's stop list from the stops sheet.
   // Additive only: lines that already have officialStops are left alone, and no existing
