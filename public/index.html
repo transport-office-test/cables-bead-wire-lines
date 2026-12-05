@@ -716,7 +716,7 @@ async function loadPublic(){
   LINES = j.lines;
   COMPANIES = j.companies || [];
   CODE_COS = j.codeCompanies || CODE_COS;
-  WORK_COS = j.workCompanies || COMPANIES.filter(c => c !== '__none__' && !CODE_COS.includes(c));
+  WORK_COS = j.workCompanies || COMPANIES.filter(c => CODE_COS.includes(c));
   fillCompanySel();
   dd1.fill(''); dd2.fill(''); dd3.fill('');
 }
@@ -1600,7 +1600,7 @@ function openEdit(r){
   $('edName').value = r.name || '';
   $('edCode').value = r.code || '';
   $('edCompany').innerHTML = (ADMIN_DATA.companies || []).map(c => `<option ${c === r.company ? 'selected' : ''}>${esc(c)}</option>`).join('');
-  const wcos = (ADMIN_DATA.workCompanies && ADMIN_DATA.workCompanies.length) ? ADMIN_DATA.workCompanies : (WORK_COS.length ? WORK_COS : (ADMIN_DATA.companies || []).filter(c => !CODE_COS.includes(c) && c !== '__none__'));
+  const wcos = (ADMIN_DATA.workCompanies && ADMIN_DATA.workCompanies.length) ? ADMIN_DATA.workCompanies : (WORK_COS.length ? WORK_COS : (ADMIN_DATA.companies || []).filter(c => CODE_COS.includes(c)));
   $('edWorkCo').innerHTML = '<option value=""></option>' + wcos.map(c => `<option value="${esc(c)}"${c === r.workCompany ? ' selected' : ''}>${esc(c)}</option>`).join('');
   syncEdCode(r.company);
   $('edDept').value = r.department || '';

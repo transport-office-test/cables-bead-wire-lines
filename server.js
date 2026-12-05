@@ -26,8 +26,8 @@ function uid(prefix) { return prefix + crypto.randomBytes(8).toString('hex'); }
 
 const DEFAULT_COMPANIES = ['الأسلاك', 'BEAD WIRE', 'بروفيشنال', 'البركه', 'الفا للامن', 'العربيه للامن'];
 const CODE_COMPANIES = ['الأسلاك', 'BEAD WIRE']; // employees of these two have an employee code (required); the rest have none
-// second dropdown for Cables / BEAD WIRE riders: the company they actually work for (every company except the two code companies)
-const WORK_COMPANIES = () => (state.companies || []).filter(c => c !== '__none__' && !CODE_COMPANIES.includes(c));
+// second dropdown «جهة العمل» for riders of the four contracting companies: the Elsewedy entity they work inside (Cables / BEAD WIRE)
+const WORK_COMPANIES = () => (state.companies || []).filter(c => CODE_COMPANIES.includes(c));
 
 function seedState() {
   const seed = JSON.parse(fs.readFileSync(SEED_FILE, 'utf8'));
