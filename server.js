@@ -56,6 +56,13 @@ function ensureAdmin() {
     state.users.push({ id: uid('U'), username: ADMIN_USER, passHash: hashPw(pass), role: 'admin', createdAt: new Date().toISOString() });
     if (!ADMIN_PASS) console.log('=== GENERATED ADMIN LOGIN ===', ADMIN_USER, '/', pass);
     saveSoon();
+  } else if (ADMIN_PASS) {
+    // env is the source of truth for the (first) admin login
+    const u = state.users.find(x => x.role === 'admin') || state.users[0];
+    if (u && (u.username !== ADMIN_USER || !verifyPw(ADMIN_PASS, u.passHash))) {
+      u.username = ADMIN_USER; u.passHash = hashPw(ADMIN_PASS); saveSoon();
+      console.log('admin login synced from env');
+    }
   }
 }
 
