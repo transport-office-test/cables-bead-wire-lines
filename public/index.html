@@ -1109,7 +1109,7 @@ function renderCoBar(){
   const cos = ADMIN_DATA.companies || [];
   const cnt = c => ADMIN_DATA.lines.reduce((n, l) => n + l.riders.filter(r => c === 'ALL' || r.company === c).length, 0);
   bar.innerHTML = '';
-  [['ALL', 'الكل (الشركتين)']].concat(cos.map(c => [c, c])).forEach(([k, label]) => {
+  [['ALL', 'الكل']].concat(cos.map(c => [c, c])).forEach(([k, label]) => {
     const b = document.createElement('button'); b.type = 'button';
     b.className = CO_FILTER === k ? 'on' : '';
     b.innerHTML = esc(label) + '<span>' + (CO_FULL ? CO_FULL(k) : '') + '</span>';
