@@ -460,9 +460,10 @@ async function handle(req, res) {
     const needsCode = CODE_COMPANIES.includes(company);
     const code = needsCode ? cleanCode(b.code || '') : '';
     if (needsCode && !validCode(code)) return send(res, 400, { error: 'code' });
-    // riders of Cables / BEAD WIRE also pick the company they work for from the second dropdown
-    const workCompany = needsCode ? cleanName(b.workCompany) : '';
-    if (needsCode && !WORK_COMPANIES().includes(workCompany)) return send(res, 400, { error: 'workCompany' });
+    // riders of the four non-code companies also pick their employer from the second dropdown;
+    // Cables / BEAD WIRE riders have the code field instead and no second dropdown
+    const workCompany = needsCode ? '' : cleanName(b.workCompany);
+    if (!needsCode && !WORK_COMPANIES().includes(workCompany)) return send(res, 400, { error: 'workCompany' });
     const department = cleanName(b.department);
     if (department.length < 2) return send(res, 400, { error: 'department' });
     const kind = b.kind === 'flex' ? 'flex' : 'fixed';

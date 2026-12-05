@@ -882,14 +882,17 @@ function clearFieldErrs(){ document.querySelectorAll('.field-err').forEach(x => 
 ['stopIn','timeIn','nameIn','codeIn','deptIn','companySel','workCoSel','stop2In','time2In','stop3In','time3In'].forEach(id => $(id).addEventListener('input', e => e.target.classList.remove('field-err')));
 ['stopSel','stop2Sel','stop3Sel'].forEach(id => $(id).addEventListener('change', e => e.target.classList.remove('field-err')));
 function syncCodeRow(){
-  const need = CODE_COS.includes($('companySel').value);
-  $('codeRow').style.display = need ? '' : 'none';
-  $('workRow').style.display = need ? '' : 'none';
+  const co = $('companySel').value;
+  const needCode = CODE_COS.includes(co);      // Cables / BEAD WIRE: code field only
+  const needWork = !!co && !needCode;          // the other four: second dropdown (جهة العمل) instead
+  $('codeRow').style.display = needCode ? '' : 'none';
+  $('workRow').style.display = needWork ? '' : 'none';
   $('codeLbl').textContent = t('fCode');
   $('codeIn').inputMode = 'numeric';
   $('codeIn').placeholder = '';
-  $('codeIn').value = ''; $('codeIn').classList.remove('field-err');
-  if (!need) $('workCoSel').value = '';
+  if (!needCode) $('codeIn').value = '';
+  if (!needWork) $('workCoSel').value = '';
+  $('codeIn').classList.remove('field-err');
   $('workCoSel').classList.remove('field-err');
 }
 $('companySel').addEventListener('change', syncCodeRow);
@@ -916,11 +919,11 @@ $('regBtn').onclick = async () => {
   const stop3 = flex ? stopValue('stop3Sel','stop3In') : '';
   const btime3 = flex ? (normTime($('time3In').value) || $('time3In').value.trim()) : '';
   const company = $('companySel').value;
-  const workCompany = needNow ? $('workCoSel').value : '';
+  const workCompany = (!needNow && company) ? $('workCoSel').value : '';
   const department = $('deptIn').value.trim();
   const prof = company === '__none__';
   const stopFieldId = (stopPickerOn('stopSel') && $('stopSel').value !== OTHER) ? 'stopSel' : 'stopIn';
-  const bad = !l ? ['lineField','errLine'] : !stopName ? [stopFieldId,'errStop'] : !btime ? ['timeIn', 'errTime'] : !validTripleName(name) ? ['nameIn','errNameTriple'] : !company ? ['companySel','errCompany'] : (needNow && !code) ? ['codeIn','errCode'] : (needNow && !workCompany) ? ['workCoSel','errWorkCompany'] : !department ? ['deptIn','errDept'] : (flex && !l2id) ? ['line2Field','errLine2'] : (flex && !stop2) ? [(stopPickerOn('stop2Sel') && $('stop2Sel').value !== OTHER) ? 'stop2Sel' : 'stop2In','errStop2'] : (flex && !btime2) ? ['time2In', 'errTime2'] : (flex && !l3id) ? ['line3Field','errLine3'] : (flex && !stop3) ? [(stopPickerOn('stop3Sel') && $('stop3Sel').value !== OTHER) ? 'stop3Sel' : 'stop3In','errStop3'] : (flex && !btime3) ? ['time3In', 'errTime3'] : null;
+  const bad = !l ? ['lineField','errLine'] : !stopName ? [stopFieldId,'errStop'] : !btime ? ['timeIn', 'errTime'] : !validTripleName(name) ? ['nameIn','errNameTriple'] : !company ? ['companySel','errCompany'] : (needNow && !code) ? ['codeIn','errCode'] : (!needNow && !workCompany) ? ['workCoSel','errWorkCompany'] : !department ? ['deptIn','errDept'] : (flex && !l2id) ? ['line2Field','errLine2'] : (flex && !stop2) ? [(stopPickerOn('stop2Sel') && $('stop2Sel').value !== OTHER) ? 'stop2Sel' : 'stop2In','errStop2'] : (flex && !btime2) ? ['time2In', 'errTime2'] : (flex && !l3id) ? ['line3Field','errLine3'] : (flex && !stop3) ? [(stopPickerOn('stop3Sel') && $('stop3Sel').value !== OTHER) ? 'stop3Sel' : 'stop3In','errStop3'] : (flex && !btime3) ? ['time3In', 'errTime3'] : null;
   if (bad) { showFieldError(bad[0], bad[1]); return; }
   if (btime) $('timeIn').value = btime;
   if (btime2) $('time2In').value = btime2;
@@ -1641,7 +1644,7 @@ function openEditRest(r){
   $('edErr').classList.add('hidden');
   $('editModal').classList.remove('hidden');
 }
-function syncEdCode(co){ const on = CODE_COS.includes(co); $('edCodeWrap').style.display = on ? '' : 'none'; $('edWorkWrap').style.display = on ? '' : 'none'; }
+function syncEdCode(co){ const on = CODE_COS.includes(co); $('edCodeWrap').style.display = on ? '' : 'none'; $('edWorkWrap').style.display = (co && !on) ? '' : 'none'; }
 $('edCompany').addEventListener('change', () => syncEdCode($('edCompany').value));
 function closeEdit(){ $('editModal').classList.add('hidden'); EDIT_R = null; }
 $('editClose').onclick = closeEdit;
@@ -1653,10 +1656,10 @@ $('edSave').onclick = async () => {
   if (!EDIT_R) return;
   const err = m => { const e = $('edErr'); e.textContent = m; e.classList.remove('hidden'); };
   const edProf = $('edCompany').value === '__none__';
-  const payload = { id: EDIT_R.id, name: $('edName').value.trim(), code: CODE_COS.includes($('edCompany').value) ? $('edCode').value.trim() : '', company: $('edCompany').value, workCompany: CODE_COS.includes($('edCompany').value) ? $('edWorkCo').value : '', department: $('edDept').value.trim(), stopName: ($('edStopSel').classList.contains('hidden') || $('edStopSel').value === '__other__' ? $('edStop').value : $('edStopSel').value || '').trim(), time: normTime($('edTime').value) || $('edTime').value.trim(), kind: $('edKind').value, lineId: $('edLine').value, stop2: $('edStop2').value.trim(), time2: normTime($('edTime2').value) || $('edTime2').value.trim(), stop3: $('edStop3').value.trim(), time3: normTime($('edTime3').value) || $('edTime3').value.trim() };
+  const payload = { id: EDIT_R.id, name: $('edName').value.trim(), code: CODE_COS.includes($('edCompany').value) ? $('edCode').value.trim() : '', company: $('edCompany').value, workCompany: CODE_COS.includes($('edCompany').value) ? '' : $('edWorkCo').value, department: $('edDept').value.trim(), stopName: ($('edStopSel').classList.contains('hidden') || $('edStopSel').value === '__other__' ? $('edStop').value : $('edStopSel').value || '').trim(), time: normTime($('edTime').value) || $('edTime').value.trim(), kind: $('edKind').value, lineId: $('edLine').value, stop2: $('edStop2').value.trim(), time2: normTime($('edTime2').value) || $('edTime2').value.trim(), stop3: $('edStop3').value.trim(), time3: normTime($('edTime3').value) || $('edTime3').value.trim() };
   if (!validTripleName(payload.name)) return err(t('errNameTriple'));
   if (CODE_COS.includes(payload.company) && !payload.code) return err(t('errCode'));
-  if (CODE_COS.includes(payload.company) && !payload.workCompany) return err(t('errWorkCompany'));
+  if (!CODE_COS.includes(payload.company) && !payload.workCompany) return err(t('errWorkCompany'));
   if (!payload.time) return err(t('errTime'));
   if (payload.stopName.length < 2) return err(t('errStop'));
   if (payload.kind === 'flex') {
