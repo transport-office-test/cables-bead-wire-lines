@@ -24,7 +24,7 @@ let pgPool = null;
 
 function uid(prefix) { return prefix + crypto.randomBytes(8).toString('hex'); }
 
-const DEFAULT_COMPANIES = ['الأسلاك', 'BEAD WIRE'];
+const DEFAULT_COMPANIES = ['بروفيشنال', 'البركه', 'الفا للامن', 'العربيه للامن'];
 
 function seedState() {
   const seed = JSON.parse(fs.readFileSync(SEED_FILE, 'utf8'));
@@ -51,7 +51,6 @@ function verifyPw(pw, stored) {
 }
 
 function ensureAdmin() {
-  console.log('ensureAdmin users=' + state.users.length + ' envUser=' + ADMIN_USER + ' envPassLen=' + ADMIN_PASS.length + ' dbUsers=' + state.users.map(x=>x.username+':'+x.role).join(','));
   if (!state.users.length) {
     const pass = ADMIN_PASS || crypto.randomBytes(6).toString('hex');
     state.users.push({ id: uid('U'), username: ADMIN_USER, passHash: hashPw(pass), role: 'admin', createdAt: new Date().toISOString() });
@@ -454,10 +453,9 @@ async function handle(req, res) {
     if (!validName(name)) return send(res, 400, { error: 'name' });
     const company = cleanName(b.company);
     if (!state.companies.includes(company)) return send(res, 400, { error: 'company' });
-    const isProf = company === 'بروفيشنال'; // professional riders have no employee code; they write the company they work for instead
-    const code = isProf ? cleanName(b.code || '') : cleanCode(b.code || '');
-    if (!isProf && !validCode(code)) return send(res, 400, { error: 'code' });
-    if (isProf && code.length < 2) return send(res, 400, { error: 'code' });
+    const isProf = company === '__none__'; // professional riders have no employee code; they write the company they work for instead
+    const code = cleanCode(b.code || ''); // optional: many employees have no code
+    if (code && !validCode(code)) return send(res, 400, { error: 'code' });
     const department = cleanName(b.department);
     if (department.length < 2) return send(res, 400, { error: 'department' });
     const kind = b.kind === 'flex' ? 'flex' : 'fixed';
@@ -481,7 +479,7 @@ async function handle(req, res) {
       btime3 = cleanTimeText(b.time3);
       if (!btime3) return send(res, 400, { error: 'time3' });
     }
-    const dup = code && !isProf && state.riders.find(r => !r.deletedAt && r.code === code && r.company !== 'بروفيشنال');
+    const dup = code && !isProf && state.riders.find(r => !r.deletedAt && r.code === code && r.company !== '__none__');
     if (dup) {
       const dl = state.lines.find(l => l.id === dup.lineId);
       return send(res, 409, { error: 'dup', line: dl ? dl.name : '' });
@@ -650,6 +648,16 @@ async function handle(req, res) {
     if (!needAdmin()) return;
     const b = await readBody(req);
     const add = cleanName(b.add), remove = cleanName(b.remove);
+    if (b.rename && typeof b.rename === 'object') {
+      const from = cleanName(b.rename.from), to = cleanName(b.rename.to);
+      if (!from || !to || to.length < 2) return send(res, 400, { error: 'name' });
+      if (!state.companies.includes(from)) return send(res, 400, { error: 'name' });
+      if (to !== from && state.companies.includes(to)) return send(res, 400, { error: 'exists' });
+      state.companies = state.companies.map(c => c === from ? to : c);
+      state.riders.forEach(r => { if (r.company === from) r.company = to; });
+      saveSoon();
+      return send(res, 200, { ok: true, companies: state.companies });
+    }
     if (add && !state.companies.includes(add)) state.companies.push(add);
     if (remove) state.companies = state.companies.filter(c => c !== remove);
     if (!state.companies.length) state.companies = DEFAULT_COMPANIES.slice();
@@ -782,7 +790,7 @@ async function handle(req, res) {
     const before = { name: r.name, code: r.code, company: r.company, department: r.department, stopName: r.stopName, time: r.time, kind: r.kind, stop2: r.stop2, time2: r.time2, stop3: r.stop3, time3: r.time3, lineId: r.lineId };
     const line = state.lines.find(l => l.id === r.lineId);
     if (b.name !== undefined) r.name = clean(b.name, 120) || r.name;
-    if (b.code !== undefined) r.code = clean(b.code, 40) || r.code;
+    if (b.code !== undefined) r.code = clean(b.code, 40);
     if (b.company !== undefined) r.company = cleanName(b.company);
     if (b.department !== undefined) r.department = cleanName(b.department);
     if (b.stopName !== undefined) { const s = cleanName(b.stopName); if (s.length >= 2) { r.stopName = s; r.stopId = ''; } }
@@ -823,9 +831,9 @@ async function handle(req, res) {
       const shifts = r.kind === 'flex'
         ? `<div class="sh">الوردية التانية: ${escH(lineName(r.line2Id))} • ${escH(r.stop2 || '')} • ${escH((r.time2 || ''))}</div><div class="sh">الوردية التالتة: ${escH(lineName(r.line3Id))} • ${escH(r.stop3 || '')} • ${escH((r.time3 || ''))}</div>`
         : '';
-      return `<tr><td>${i + 1}</td><td class="nm">${escH(r.name)}${shifts}</td><td>${escH(r.code) || '—'}</td><td>${escH(r.company || '')}</td><td>${escH(r.department || '')}</td><td>${escH(r.stopName || (st ? st.name : ''))}</td><td>${escH((r.time || ''))}</td><td>${r.kind === 'flex' ? 'متغير' : 'ثابت'}</td></tr>`;
+      return `<tr><td>${i + 1}</td><td class="nm">${escH(r.name)}${shifts}</td><td>${escH(r.company || '')}</td><td>${escH(r.department || '')}</td><td>${escH(r.stopName || (st ? st.name : ''))}</td><td>${escH((r.time || ''))}</td><td>${r.kind === 'flex' ? 'متغير' : 'ثابت'}</td></tr>`;
     }).join('');
-    const html = `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>كشف خط ${escH(l.name)}</title><style>*{box-sizing:border-box;margin:0}body{font-family:'Segoe UI',Tahoma,Arial,sans-serif;color:#111;padding:24px;max-width:800px;margin:0 auto}.head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:6px}h1{font-size:20px}.mut{color:#555;font-size:12.5px;margin-bottom:14px}table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:13px}col.c-m{width:5%}col.c-name{width:27%}col.c-code{width:11%}col.c-comp{width:12%}col.c-dept{width:13%}col.c-stop{width:17%}col.c-time{width:8%}col.c-kind{width:7%}th,td{border:1px solid #999;padding:7px 8px;text-align:right;vertical-align:top;overflow-wrap:break-word}th{background:#eee;font-weight:700;-webkit-print-color-adjust:exact;print-color-adjust:exact}td.nm{font-weight:700}tr{break-inside:avoid;page-break-inside:avoid}thead{display:table-header-group}.sh{font-weight:400;font-size:11.5px;color:#333;margin-top:3px}.btn-print{padding:8px 18px;border:0;border-radius:8px;background:#1b2a4a;color:#fff;font-weight:700;cursor:pointer;font-size:14px}@page{size:A4;margin:12mm}@media print{.btn-print{display:none}body{padding:0;max-width:none}}</style></head><body><div class="head"><h1>كشف ركوب خط: ${escH(l.name)}</h1><button class="btn-print" onclick="window.print()">طباعة</button></div><div class="mut">${riders.length} موظف • مرتب بميعاد الركوب • خطوط سير العربيات — السويدي للأسلاك و BEAD WIRE</div><table><colgroup><col class="c-m"><col class="c-name"><col class="c-code"><col class="c-comp"><col class="c-dept"><col class="c-stop"><col class="c-time"><col class="c-kind"></colgroup><thead><tr><th>م</th><th>الاسم</th><th>الكود</th><th>الشركة</th><th>القسم</th><th>محطة الركوب</th><th>الميعاد</th><th>الحالة</th></tr></thead><tbody>${rowsHtml}</tbody></table></body></html>`;
+    const html = `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>كشف خط ${escH(l.name)}</title><style>*{box-sizing:border-box;margin:0}body{font-family:'Segoe UI',Tahoma,Arial,sans-serif;color:#111;padding:24px;max-width:800px;margin:0 auto}.head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:6px}h1{font-size:20px}.mut{color:#555;font-size:12.5px;margin-bottom:14px}table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:13px}col.c-m{width:5%}col.c-name{width:27%}col.c-code{width:11%}col.c-comp{width:12%}col.c-dept{width:13%}col.c-stop{width:17%}col.c-time{width:8%}col.c-kind{width:7%}th,td{border:1px solid #999;padding:7px 8px;text-align:right;vertical-align:top;overflow-wrap:break-word}th{background:#eee;font-weight:700;-webkit-print-color-adjust:exact;print-color-adjust:exact}td.nm{font-weight:700}tr{break-inside:avoid;page-break-inside:avoid}thead{display:table-header-group}.sh{font-weight:400;font-size:11.5px;color:#333;margin-top:3px}.btn-print{padding:8px 18px;border:0;border-radius:8px;background:#1b2a4a;color:#fff;font-weight:700;cursor:pointer;font-size:14px}@page{size:A4;margin:12mm}@media print{.btn-print{display:none}body{padding:0;max-width:none}}</style></head><body><div class="head"><h1>كشف ركوب خط: ${escH(l.name)}</h1><button class="btn-print" onclick="window.print()">طباعة</button></div><div class="mut">${riders.length} موظف • مرتب بميعاد الركوب • خطوط سير العربيات — السويدي للأسلاك و BEAD WIRE</div><table><colgroup><col class="c-m"><col class="c-name"><col class="c-code"><col class="c-comp"><col class="c-dept"><col class="c-stop"><col class="c-time"><col class="c-kind"></colgroup><thead><tr><th>م</th><th>الاسم</th><th>الشركة</th><th>القسم</th><th>محطة الركوب</th><th>الميعاد</th><th>الحالة</th></tr></thead><tbody>${rowsHtml}</tbody></table></body></html>`;
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
     return res.end(html);
   }
@@ -836,12 +844,12 @@ async function handle(req, res) {
     const lineId = u.searchParams.get('line') || '';
     const flat = u.searchParams.get('flat') === '1';
     const lines = lineId ? state.lines.filter(l => l.id === lineId) : state.lines.slice().sort((a, b) => a.position - b.position);
-    const head = ['الخط', 'محطة الركوب بالتحديد', 'ميعاد الركوب', 'الاسم', 'الشركة', 'الكود', 'القسم', 'الحاله', 'خط الوردية التانية', 'محطة الوردية التانية', 'ميعاد الوردية التانية', 'خط الوردية التالتة', 'محطة الوردية التالتة', 'ميعاد الوردية التالتة'];
+    const head = ['الخط', 'محطة الركوب بالتحديد', 'ميعاد الركوب', 'الاسم', 'الشركة', 'القسم', 'الحاله', 'خط الوردية التانية', 'محطة الوردية التانية', 'ميعاد الوردية التانية', 'خط الوردية التالتة', 'محطة الوردية التالتة', 'ميعاد الوردية التالتة'];
     const riderCells = (l, r) => {
       const st = l.stops.find(s => s.id === r.stopId);
       const l2n = (state.lines.find(x => x.id === r.line2Id) || {}).name || '';
       const l3n = (state.lines.find(x => x.id === r.line3Id) || {}).name || '';
-      return [r.stopName || (st ? st.name : ''), r.time || '', r.name, r.company || '', r.code || '', r.department || '', r.kind === 'flex' ? 'متغير' : 'ثابت', l2n, r.stop2 || '', r.time2 || '', l3n, r.stop3 || '', r.time3 || ''];
+      return [r.stopName || (st ? st.name : ''), r.time || '', r.name, r.company || '', r.department || '', r.kind === 'flex' ? 'متغير' : 'ثابت', l2n, r.stop2 || '', r.time2 || '', l3n, r.stop3 || '', r.time3 || ''];
     };
     let buf;
     if (lineId || flat) {
@@ -913,6 +921,10 @@ async function handle(req, res) {
   if (!state || !Array.isArray(state.lines)) { state = seedState(); await saveNow(); console.log('seeded', state.lines.length, 'lines'); }
   if (!Array.isArray(state.companies) || !state.companies.length) { state.companies = DEFAULT_COMPANIES.slice(); saveSoon(); }
   if (!Array.isArray(state.log)) { state.log = []; saveSoon(); }
+  // one-time: company list = the four companies employees belong to (admin can add/rename/remove later)
+  if (!state.companiesV2) {
+    state.companies = DEFAULT_COMPANIES.slice(); state.companiesV2 = true; saveSoon();
+  }
   // one-time seed of each line's stop list from the stops sheet.
   // Additive only: lines that already have officialStops are left alone, and no existing
   // stop, rider or any other field is touched.
