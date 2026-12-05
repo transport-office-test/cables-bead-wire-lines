@@ -889,7 +889,12 @@ async function handle(req, res) {
     }
   }
 
-  // Android APK: served from base64 text parts in apk-parts/ (repo holds text only)
+  // Android APK: embedded as base64 text in apk-data.js (repo holds text only)
+  if (p === '/app.apk' || p === '/cables-lines.apk') {
+    const buf = Buffer.from(require('./apk-data.js'), 'base64');
+    res.writeHead(200, { 'Content-Type': 'application/vnd.android.package-archive', 'Content-Disposition': 'attachment; filename="cables-bead-wire-lines.apk"', 'Content-Length': buf.length, 'Cache-Control': 'no-cache' });
+    return res.end(buf);
+  }
 
   // static
   let fp = p === '/' ? '/index.html' : p;

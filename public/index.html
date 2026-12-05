@@ -494,6 +494,7 @@ html[data-theme] .db-rk:first-child .db-rn{background:linear-gradient(#1f3565,#1
     </div>
     <div class="card" style="text-align:center">
       <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <a class="btn" id="dlApk" href="/app.apk" style="text-decoration:none;display:inline-block" download>تحميل تطبيق الأندرويد (APK) • Android app</a>
         <button class="btn" id="dlPC" type="button" data-i18n="dlPC">Download PC</button>
       </div>
       <div class="mut hidden" id="pcHint" style="margin-top:8px" data-i18n="pcHint">من Chrome أو Edge على الكمبيوتر: دوس على أيقونة التثبيت الصغيرة في شريط العنوان (جنب النجمة) واختار «تثبيت»</div>
@@ -1780,6 +1781,7 @@ let deferredInstall = null;
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredInstall = e; });
 window.addEventListener('appinstalled', () => { deferredInstall = null; const b = $('dlPC'); if (b) b.classList.add('hidden'); });
 if (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) { const b = $('dlPC'); if (b) b.classList.add('hidden'); }
+if (/; wv\)|Instinct|FBAN|FBAV|Instagram/i.test(navigator.userAgent) && /; wv\)/.test(navigator.userAgent)) { const a=$('dlApk'); if(a) a.classList.add('hidden'); }
 $('dlPC').onclick = async () => {
   if (deferredInstall) {
     deferredInstall.prompt();
