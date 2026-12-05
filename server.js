@@ -51,6 +51,7 @@ function verifyPw(pw, stored) {
 }
 
 function ensureAdmin() {
+  console.log('ensureAdmin users=' + state.users.length + ' envUser=' + ADMIN_USER + ' envPassLen=' + ADMIN_PASS.length + ' dbUsers=' + state.users.map(x=>x.username+':'+x.role).join(','));
   if (!state.users.length) {
     const pass = ADMIN_PASS || crypto.randomBytes(6).toString('hex');
     state.users.push({ id: uid('U'), username: ADMIN_USER, passHash: hashPw(pass), role: 'admin', createdAt: new Date().toISOString() });
